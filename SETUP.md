@@ -5,7 +5,7 @@ This guide explains how to enable CLA checking on repositories in the NetFoundry
 ## How It Works
 
 - Contributors sign the CLA **once** by commenting on any PR
-- Their signature is stored in a versioned JSON file (e.g., `v1.1/cla.json`) in this repo
+- Their signature is stored in a versioned JSON file (e.g., `v1.2/cla.json`) in this repo
 - All future PRs from that contributor automatically pass
 - Organization members/owners are automatically skipped (covered by employment agreements)
 
@@ -117,7 +117,7 @@ done
 2. Create a PR from an account that hasn't signed the CLA
 3. Verify the bot comments asking for a signature
 4. Sign by commenting: `I have read the CLA Document and I hereby sign the CLA`
-5. Verify the signature appears in the versioned `cla.json` (e.g., `v1.1/cla.json`) in this repo
+5. Verify the signature appears in the versioned `cla.json` (e.g., `v1.2/cla.json`) in this repo
 6. Verify the PR status check passes
 
 ## Who Is Exempt
@@ -169,7 +169,7 @@ signed PDF, signs on paper, etc. -- they have no PR comment for the bot to recor
    - **reason** -- short justification, e.g. `Signed ICLA emailed 2026-05-17, Acme Corp`. This is
      stored in the JSON entry as a `note` field and in the commit message, so future maintainers
      can answer "why is this person in the ledger without a sign comment?".
-   - **cla_version** -- defaults to `v1.1`; change when a new version is current.
+   - **cla_version** -- defaults to `v1.2`; change when a new version is current.
 4. Run. The workflow resolves the user's numeric GitHub id, appends an entry to
    `<version>/cla.json`, and commits to `main` as `nf-cla-bot[bot]`.
 
@@ -193,26 +193,26 @@ GH_TOKEN=$(gh auth token) bash scripts/add-cla-signature.sh \
 ## CLA Documents
 
 The workflows link to the official NetFoundry CLA PDFs:
-- **Individual CLA:** https://github.com/netfoundry/cla/raw/main/v1.1/NetFoundry-ICLA-v1.1.pdf
+- **Individual CLA:** https://github.com/netfoundry/cla/raw/main/v1.2/NetFoundry-ICLA-v1.2.pdf
 - **Corporate CLA:** https://netfoundry.io/docs/assets/files/NetFoundry-CCLA-a68e768031f697589e7d435f17e0cf31.pdf
 
 If these URLs change, update the `path-to-document` value in `cla-workflow.yml`.
 
 ## Updating the CLA Version
 
-When you release a new version of the ICLA (e.g., v1.2, v2.0), you can force all contributors to re-sign. No changes are needed in any other repository - the reusable workflow handles everything centrally.
+When you release a new version of the ICLA (e.g., v1.3, v2.0), no changes are needed in any other repository - the
+reusable workflow handles everything centrally.
 
-1. Add the new PDF to a new version directory (e.g., `v2.0/NetFoundry-ICLA-v2.0.pdf`)
-2. Update two lines in `.github/workflows/cla-workflow.yml`:
-   ```yaml
-   path-to-signatures: 'v2.0/cla.json'
-   path-to-document: 'https://github.com/netfoundry/cla/raw/main/v2.0/NetFoundry-ICLA-v2.0.pdf'
-   ```
-3. Commit and push to `main`
+1. Add the new PDF to a new version directory, named to match: `vX.Y/NetFoundry-ICLA-vX.Y.pdf`
+2. Set `CLA_VERSION` at the top of `.github/workflows/cla-workflow.yml` to `vX.Y`
+3. Set the default `cla_version` in `.github/workflows/add-cla-signature.yml` and `scripts/add-cla-signature.sh`
+4. Commit and push to `main`
 
-The new version directory and `cla.json` file will be created automatically when the first contributor signs. Since the new `cla.json` starts empty, every contributor will be prompted to re-sign.
+New signatures go to `vX.Y/cla.json`, which is created automatically when the first contributor signs.
 
-Previous signatures are preserved in their version directories (e.g., `v1.1/cla.json`) as a historical record.
+Signatures on earlier versions stay valid. On each fork PR, the workflow reads every other `v*/cla.json` in this repo
+and adds committers whose numeric GitHub id appears there to the allowlist, so they are not asked to sign again. To
+force everyone to re-sign a new version instead, remove that lookup from the `check-perms` step.
 
 ## Troubleshooting
 

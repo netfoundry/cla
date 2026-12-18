@@ -12,7 +12,7 @@
 #   --reason   <text>       Free-text justification, recorded in JSON + commit
 #
 # Optional args:
-#   --cla-version <vX.Y>    Defaults to v1.1
+#   --cla-version <vX.Y>    Defaults to v1.2
 #   --repo-root   <path>    Defaults to current directory
 #   --no-push               Skip the git push (for local testing)
 #
@@ -22,7 +22,7 @@ set -euo pipefail
 
 USERNAME=""
 REASON=""
-CLA_VERSION="v1.1"
+CLA_VERSION="v1.2"
 REPO_ROOT="$(pwd)"
 DO_PUSH=1
 

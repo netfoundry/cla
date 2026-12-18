@@ -17,6 +17,11 @@ on:
       CLA_APP_PRIVATE_KEY:
         required: false
 
+env:
+  # Current ICLA version. New signatures go to $CLA_VERSION/cla.json. Signers in any other
+  # v*/cla.json are honored through the allowlist.
+  CLA_VERSION: v1.2
+
 jobs:
   CLAAssistant:
     runs-on: ubuntu-latest
@@ -77,11 +82,27 @@ jobs:
             EXEMPT=$(echo "$COMMITTERS" | paste -sd,)
             EXEMPT_COUNT=$TOTAL
           else
-            # Fork PRs: check each committer's permission
+            # Signers of any earlier ICLA version are honored. The action reads only the current
+            # version's ledger, so collect the GitHub ids from every other v*/cla.json here.
+            PRIOR_IDS=""
+            for dir in $(gh api "repos/$CLA_REPO/contents" --jq '.[] | select(.type == "dir") | .name' | grep -E '^v[0-9]'); do
+              [[ "$dir" == "$CLA_VERSION" ]] && continue
+              IDS=$(gh api "repos/$CLA_REPO/contents/$dir/cla.json" -H 'Accept: application/vnd.github.raw' \
+                --jq '.signedContributors[].id' 2>/dev/null || true)
+              echo "$dir: $(echo "$IDS" | grep -c . || true) prior signers"
+              PRIOR_IDS="$PRIOR_IDS"$'\n'"$IDS"
+            done
+
+            # Fork PRs: check each committer's permission, then earlier-version signatures
             while IFS= read -r user; do
               [[ -z "$user" ]] && continue
               PERM=$(gh api "repos/$BASE_REPO/collaborators/$user/permission" --jq '.permission' 2>/dev/null || echo "none")
-              if [[ "$PERM" == "admin" || "$PERM" == "maintain" || "$PERM" == "write" ]]; then
+              USER_ID=$(gh api "users/$user" --jq '.id' 2>/dev/null || echo "")
+              if [[ -n "$USER_ID" ]] && grep -qx "$USER_ID" <<< "$PRIOR_IDS"; then
+                echo "$user: signed an earlier ICLA version - exempt"
+                EXEMPT="${EXEMPT:+$EXEMPT,}$user"
+                EXEMPT_COUNT=$((EXEMPT_COUNT + 1))
+              elif [[ "$PERM" == "admin" || "$PERM" == "maintain" || "$PERM" == "write" ]]; then
                 echo "$user: exempt"
                 EXEMPT="${EXEMPT:+$EXEMPT,}$user"
                 EXEMPT_COUNT=$((EXEMPT_COUNT + 1))
@@ -106,6 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BASE_REPO: ${{ github.repository }}
+          CLA_REPO: netfoundry/cla
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
@@ -134,12 +156,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONAL_ACCESS_TOKEN: ${{ steps.app-token.outputs.token }}
         with:
-          path-to-signatures: 'v1.1/cla.json'
-          path-to-document: 'https://github.com/netfoundry/cla/raw/main/v1.1/NetFoundry-ICLA-v1.1.pdf'
+          path-to-signatures: '${{ env.CLA_VERSION }}/cla.json'
+          path-to-document: 'https://github.com/netfoundry/cla/raw/main/${{ env.CLA_VERSION }}/NetFoundry-ICLA-${{ env.CLA_VERSION }}.pdf'
           branch: 'main'
           allowlist: ${{ steps.check-perms.outputs.allowlist }}
           remote-organization-name: netfoundry
           remote-repository-name: cla
           suggest-recheck: true
           custom-notsigned-prcomment: |
-            Thank you for your submission! Please read and sign our [Contributor License Agreement](https://github.com/netfoundry/cla/raw/main/v1.1/NetFoundry-ICLA-v1.1.pdf) before we can accept your contribution. To accept the CLA, add a comment to this PR with the following text exactly:
+            Thank you for your submission! Please read and sign our [Contributor License Agreement](https://github.com/netfoundry/cla/raw/main/${{ env.CLA_VERSION }}/NetFoundry-ICLA-${{ env.CLA_VERSION }}.pdf) before we can accept your contribution. To accept the CLA, add a comment to this PR with the following text exactly:

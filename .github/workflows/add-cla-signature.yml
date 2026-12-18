@@ -17,10 +17,10 @@ on:
         required: true
         type: string
       cla_version:
-        description: "CLA version directory (default v1.1)"
+        description: "CLA version directory (default v1.2)"
         required: false
         type: string
-        default: "v1.1"
+        default: "v1.2"
 
 permissions:
   contents: read
